@@ -64,5 +64,98 @@ export default async function loadIntoNeo4j(): Promise<void> {
 }
 
 async function load(session: Session): Promise<void> {
-  // Tasks 6 and 7 fill in this function
+  console.log('Wiping existing graph...');
+  await session.run('MATCH (n) DETACH DELETE n');
+
+  const tables         = (await readCSV('../data/tables.csv'))         as CsvTable[];
+  const views          = (await readCSV('../data/views.csv'))          as CsvView[];
+  const dependencies   = (await readCSV('../data/dependencies.csv'))   as CsvDependency[];
+  const procedures     = (await readCSV('../data/procedures.csv'))     as CsvProcedure[];
+  const parentChild    = (await readCSV('../data/parent_child.csv'))   as CsvParentChild[];
+  const triggerDetails = (await readCSV('../data/trigger_details.csv')) as CsvTriggerDetail[];
+
+  console.log('Creating nodes...');
+
+  for (const t of tables) {
+    await session.run('MERGE (n:DbObject:Table {name: $name})', { name: t.TABLE_NAME });
+  }
+
+  for (const v of views) {
+    await session.run('MERGE (n:DbObject:View {name: $name})', { name: v.VIEW_NAME });
+  }
+
+  for (const dep of dependencies) {
+    const fromLabel = labelFor(dep.TYPE);
+    const toLabel   = labelFor(dep.REFERENCED_TYPE);
+    await session.run(
+      `MERGE (n:DbObject:\`${fromLabel}\` {name: $name})`,
+      { name: dep.NAME }
+    );
+    await session.run(
+      `MERGE (n:DbObject:\`${toLabel}\` {name: $name}) SET n.schema = $schema`,
+      { name: dep.REFERENCED_NAME, schema: dep.REFERENCED_OWNER }
+    );
+  }
+
+  for (const proc of procedures) {
+    const memberLabel = proc.SUBPROGRAM_TYPE === 'FUNCTION' ? 'Function' : 'Procedure';
+    await session.run(
+      `MERGE (n:DbObject:\`${memberLabel}\` {name: $name, package: $pkg})
+       SET n.standalone = false, n.schema = $schema`,
+      { name: proc.PROCEDURE_NAME, pkg: proc.PACKAGE_NAME, schema: proc.OWNER }
+    );
+  }
+
+  for (const trig of triggerDetails) {
+    await session.run(
+      `MERGE (n:DbObject:Trigger {name: $name})
+       SET n.trigger_type = $tt, n.triggering_event = $te`,
+      { name: trig.TRIGGER_NAME, tt: trig.TRIGGER_TYPE, te: trig.TRIGGERING_EVENT }
+    );
+  }
+
+  console.log('Nodes created.');
+
+  console.log('Creating relationships...');
+
+  for (const dep of dependencies) {
+    const fromLabel = labelFor(dep.TYPE);
+    const toLabel   = labelFor(dep.REFERENCED_TYPE);
+    await session.run(
+      `MATCH (a:DbObject:\`${fromLabel}\` {name: $from})
+       MATCH (b:DbObject:\`${toLabel}\`   {name: $to})
+       MERGE (a)-[:DEPENDS_ON]->(b)`,
+      { from: dep.NAME, to: dep.REFERENCED_NAME }
+    );
+  }
+
+  for (const proc of procedures) {
+    const memberLabel = proc.SUBPROGRAM_TYPE === 'FUNCTION' ? 'Function' : 'Procedure';
+    await session.run(
+      `MATCH (pkg:DbObject:Package    {name: $pkgName})
+       MATCH (mem:DbObject:\`${memberLabel}\` {name: $memName, package: $pkgName})
+       MERGE (pkg)-[:CONTAINS]->(mem)`,
+      { pkgName: proc.PACKAGE_NAME, memName: proc.PROCEDURE_NAME }
+    );
+  }
+
+  for (const pc of parentChild) {
+    await session.run(
+      `MATCH (child:DbObject:Table  {name: $child})
+       MATCH (parent:DbObject:Table {name: $parent})
+       MERGE (child)-[:REFERENCES]->(parent)`,
+      { child: pc.child, parent: pc.parent }
+    );
+  }
+
+  for (const trig of triggerDetails) {
+    await session.run(
+      `MATCH (t:DbObject:Trigger {name: $trigger})
+       MATCH (target:DbObject    {name: $table}) WHERE target:Table OR target:View
+       MERGE (t)-[:FIRES_ON]->(target)`,
+      { trigger: trig.TRIGGER_NAME, table: trig.TABLE_NAME }
+    );
+  }
+
+  console.log('Relationships created.');
 }
