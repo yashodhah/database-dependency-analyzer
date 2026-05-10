@@ -9,18 +9,9 @@ SELECT
   type,
   referenced_name,
   referenced_type
-FROM
-  all_dependencies
-WHERE
-  referenced_name IN (
-    SELECT
-      table_name
-    FROM
-      dba_tables
-    WHERE
-      owner IN ('CO', 'HR', 'SH')
-  )
-  AND referenced_owner IN ('CO', 'HR', 'SH');
+FROM all_dependencies
+WHERE referenced_owner IN ('CO', 'HR', 'SH')
+  AND owner  IN ('CO', 'HR', 'SH');
 -- QUERY END
 
 EXIT

@@ -1,5 +1,5 @@
 import { performance } from "perf_hooks";
-import { Command } from "commander";
+import { Command, CommanderError } from "commander";
 import buildObjectStatistics from "./build";
 import displayUsages from "./usages";
 
@@ -8,7 +8,8 @@ const program = new Command();
 program
   .name("db-dependencies")
   .description("CLI to work with database object dependencies")
-  .version("1.0.0");
+  .version("1.0.0")
+  .exitOverride();
 
 program
   .command("build")
@@ -31,7 +32,23 @@ program
     time(displayUsages, object.toUpperCase(), type?.toUpperCase());
   });
 
-program.parse();
+try {
+  program.parse();
+
+  // Show help if no arguments provided
+  if (!process.argv.slice(2).length) {
+    program.outputHelp();
+    process.exit(0);
+  }
+} catch (error) {
+  if (error instanceof CommanderError) {
+    if (error.code === "commander.help" || error.code === "commander.version") {
+      process.exit(0);
+    }
+    process.exit(error.exitCode || 1);
+  }
+  throw error;
+}
 
 // eslint-disable-next-line @typescript-eslint/ban-types
 async function time(func: Function, ...args: string[]) {
