@@ -1,12 +1,12 @@
 #!/bin/sh
 
 # Execute queries to get all dependencies
-docker exec -it oracle_sample /bin/bash -c "sqlplus -s system/password@//localhost/sample @/query-scripts/dependencies.sql" > ./data/dependencies.csv
-docker exec -it oracle_sample /bin/bash -c "sqlplus -s system/password@//localhost/sample @/query-scripts/views.sql" > ./data/views.csv
-docker exec -it oracle_sample /bin/bash -c "sqlplus -s system/password@//localhost/sample @/query-scripts/tables.sql" > ./data/tables.csv
-docker exec -it oracle_sample /bin/bash -c "sqlplus -s system/password@//localhost/sample @/query-scripts/trigger_details.sql" > ./data/trigger_details.csv
-docker exec -it oracle_sample /bin/bash -c "sqlplus -s system/password@//localhost/sample @/query-scripts/parent_child.sql" > ./data/parent_child.csv
-docker exec -it oracle_sample /bin/bash -c "sqlplus -s system/password@//localhost/sample @/query-scripts/procedures.sql" > ./data/procedures.csv
+docker exec oracle_sample /bin/bash -c "sqlplus -s system/password@//localhost/sample @/query-scripts/dependencies.sql" > ./data/dependencies.csv
+docker exec oracle_sample /bin/bash -c "sqlplus -s system/password@//localhost/sample @/query-scripts/views.sql" > ./data/views.csv
+docker exec oracle_sample /bin/bash -c "sqlplus -s system/password@//localhost/sample @/query-scripts/tables.sql" > ./data/tables.csv
+docker exec oracle_sample /bin/bash -c "sqlplus -s system/password@//localhost/sample @/query-scripts/trigger_details.sql" > ./data/trigger_details.csv
+docker exec oracle_sample /bin/bash -c "sqlplus -s system/password@//localhost/sample @/query-scripts/parent_child.sql" > ./data/parent_child.csv
+docker exec oracle_sample /bin/bash -c "sqlplus -s system/password@//localhost/sample @/query-scripts/procedures.sql" > ./data/procedures.csv
 
 # Remove empty lines from the sqlplus output
 sed -i '' '/^[[:space:]]*$/d' ./data/dependencies.csv
