@@ -2,6 +2,7 @@ import { performance } from "perf_hooks";
 import { Command, CommanderError } from "commander";
 import buildObjectStatistics from "./build";
 import displayUsages from "./usages";
+import loadIntoNeo4j from "./neo4j";
 
 const program = new Command();
 
@@ -30,6 +31,13 @@ program
       [object, type] = object.split("+");
     }
     time(displayUsages, object.toUpperCase(), type?.toUpperCase());
+  });
+
+program
+  .command("load")
+  .description("Loads database objects and dependencies into Neo4j")
+  .action(async () => {
+    await time(loadIntoNeo4j);
   });
 
 try {
